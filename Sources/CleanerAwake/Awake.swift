@@ -134,15 +134,16 @@ final class Awake {
 
     private func keepAwakeLidClosed(_ on: Bool) {
         // pmset is run only on a change. If switching sleep back on fails, the next apply tries again.
-        guard on != settings.sleepIsDisabled else { return }
-        if LidSleep.set(disabled: on) {
-            settings.sleepIsDisabled = on
-            // A closed Mac that does not sleep does not lock by itself.
-            if on { lid.start() } else { lid.stop() }
-        } else if on {
-            // The rule is gone. The menu must not say that a closed Mac stays awake.
-            settings.keepsAwakeLidClosed = false
+        if on != settings.sleepIsDisabled {
+            if LidSleep.set(disabled: on) {
+                settings.sleepIsDisabled = on
+            } else if on {
+                // The rule is gone. The menu must not say that a closed Mac stays awake.
+                settings.keepsAwakeLidClosed = false
+            }
         }
+        // A closed Mac that does not sleep does not lock by itself. Watched for as long as sleep is off, also when switching it back on failed.
+        if settings.sleepIsDisabled { lid.start() } else { lid.stop() }
     }
 
     // MARK: Schedule

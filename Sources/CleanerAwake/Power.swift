@@ -1,5 +1,5 @@
+import AppKit
 import AwakeCore
-import CoreGraphics
 import Foundation
 import IOKit.ps
 import IOKit.pwr_mgt
@@ -71,6 +71,7 @@ enum LidSleep {
 final class LidWatch {
     private var port: IONotificationPortRef?
     private var notifier: io_object_t = 0
+    private var screens: NSObjectProtocol?
 
     func start() {
         guard port == nil else { return }
@@ -82,17 +83,30 @@ final class LidWatch {
             guard type == 0xE003_4100, UInt(bitPattern: argument) & 1 != 0 else { return }
             MainActor.assumeIsolated { LidWatch.lock() }   // the port is on the main queue
         }
+        // A display that is unplugged while the lid is closed leaves the Mac closed and alone too.
+        screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { LidWatch.lockIfClosed() }
+        }
         IONotificationPortSetDispatchQueue(port, .main)
         IOServiceAddInterestNotification(port, root, kIOGeneralInterest, callback, nil, &notifier)
         self.port = port
+        Self.lockIfClosed()
     }
 
     func stop() {
         guard let port else { return }
+        if let screens { NotificationCenter.default.removeObserver(screens) }
+        screens = nil
         IOObjectRelease(notifier)
         notifier = 0
         IONotificationPortDestroy(port)
         self.port = nil
+    }
+
+    private static func lockIfClosed() {
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        defer { IOObjectRelease(root) }
+        if IORegistryEntryCreateCFProperty(root, "AppleClamshellState" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool == true { lock() }
     }
 
     private static func lock() {
