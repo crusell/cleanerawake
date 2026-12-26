@@ -18,9 +18,16 @@ struct ActivityMeter {
         let (a, b) = (ticks.cpu_ticks, newTicks.cpu_ticks)
         let busy = Double(b.0 &- a.0) + Double(b.1 &- a.1) + Double(b.3 &- a.3)   // user, system, nice
         let total = busy + Double(b.2 &- a.2)                                      // idle
-        let moved = newBytes.reduce(0.0) { sum, entry in sum + (bytes[entry.key].map { Double(entry.value &- $0) } ?? 0) }
+        let moved = newBytes.reduce(0.0) { sum, entry in sum + (bytes[entry.key].map { Self.moved(from: $0, to: entry.value) } ?? 0) }
         let seconds = max(1, (now - time) / .seconds(1))
         return (total > 0 ? busy / total * 100 : 0, moved / seconds)
+    }
+
+    /// Bytes between two readings of one interface. A counter that wrapped has moved on a little;
+    /// one that looks to have moved 2 GB or more in a sample was set back to zero (the interface came up anew), and counts as nothing.
+    static func moved(from old: UInt32, to new: UInt32) -> Double {
+        let delta = new &- old
+        return delta < 1 << 31 ? Double(delta) : 0
     }
 
     private static func cpuTicks() -> host_cpu_load_info? {

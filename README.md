@@ -11,6 +11,7 @@ A small menu bar app for macOS 26 and later. Click again and the Mac sleeps as u
 |---|---|
 | Click the cup | On or off. A steaming cup means the Mac stays awake. |
 | Right-click (or ⌃-click, ⌥-click) | The menu |
+| Press it from the keyboard or with VoiceOver | The menu, with Turn On or Turn Off first |
 
 The menu:
 
@@ -59,7 +60,6 @@ CleanerAwake holds one power assertion, as `caffeinate` does. Nothing is polled:
 ## Limits
 
 - Not sandboxed, like its siblings that use the same update pipeline.
-- With VoiceOver the cup can be pressed, but its menu cannot be opened.
 
 ## Build from source
 

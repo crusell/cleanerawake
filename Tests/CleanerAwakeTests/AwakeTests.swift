@@ -86,6 +86,12 @@ import Testing
         }
     }
 
+    @Test func meterTellsAResetFromAWrap() {
+        #expect(ActivityMeter.moved(from: 1_000, to: 5_000) == 4_000)
+        #expect(ActivityMeter.moved(from: .max - 9, to: 90) == 100)       // wrapped
+        #expect(ActivityMeter.moved(from: 3_000_000, to: 0) == 0)         // set back to zero
+    }
+
     @Test func meterReadsTheLoad() throws {
         var meter = ActivityMeter()
         let first = meter.sample(network: true)

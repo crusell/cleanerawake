@@ -25,10 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = statusItem.button {
             button.target = self
-            button.action = #selector(clicked)
-            // On mouse down, like a menu: no wait for the release.
-            button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+            // Reached from the keyboard and VoiceOver, which have no other way to the menu; its first item toggles.
+            button.action = #selector(showMenu)
             button.toolTip = "Click to keep the Mac awake. Right-click for options."
+        }
+        // Mouse clicks are taken here, on mouse down, before the button sees them. The button would wait for the
+        // mouse to come up, the menu swallows that, and the next click on the icon would be lost.
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            // Command is left alone: it drags the icon along the menu bar.
+            guard let self, event.window == statusItem.button?.window, !event.modifierFlags.contains(.command) else { return event }
+            if event.type == .rightMouseDown || !event.modifierFlags.isDisjoint(with: [.control, .option]) { showMenu() } else { toggle() }
+            return nil
         }
         awake.onChange = { [weak self] in self?.showState() }
         if settings.startsAwake { awake.start(settings.preset) } else { showState() }
@@ -42,13 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                            accessibilityDescription: isOn ? "CleanerAwake, on" : "CleanerAwake, off")
     }
 
-    @objc private func clicked() {
-        let event = NSApp.currentEvent
-        guard event?.type == .rightMouseDown || event?.modifierFlags.isDisjoint(with: [.control, .option]) == false else { return toggle() }
-        // With a menu set, a left click would open it too. So it is set only while it is open.
-        statusItem.menu = menu
-        statusItem.button?.performClick(nil)
-        statusItem.menu = nil
+    @objc private func showMenu() {
+        guard let button = statusItem.button else { return }
+        // Shown by hand and not set on the status item: with a menu set, a left click would open it too.
+        button.highlight(true)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 5), in: button)
+        button.highlight(false)
     }
 
     @objc private func toggle() {
@@ -82,7 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(autoUpdateItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "About CleanerAwake", action: #selector(showAbout), keyEquivalent: "")
-        for item in menu.items where item.action != nil { item.target = self }
+        // Not the item with the submenu: its action is AppKit's own.
+        for item in menu.items where item.action != nil && !item.hasSubmenu { item.target = self }
         menu.addItem(withTitle: "Quit CleanerAwake", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         return menu
     }

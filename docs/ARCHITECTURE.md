@@ -28,7 +28,7 @@
 
 ## Menu bar
 
-- The status item has no menu of its own, or a click would open it. The click toggles; a right-click, ⌃-click or ⌥-click sets the menu, opens it and takes it away again.
+- The status item has no menu of its own, or a click would open it. An event monitor takes the mouse down before the button does: a click toggles; a right-click, ⌃-click or ⌥-click pops the menu up under the icon. The button itself would wait for a mouse up that the menu swallows, and lose the next click. Its action, reached from the keyboard and VoiceOver, opens the menu.
 - The menu is built at the first right-click and Sparkle is started after launch, to keep both out of the launch.
 
 ## Updates
