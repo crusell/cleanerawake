@@ -29,6 +29,10 @@ final class Awake {
         battery.onLow = { [weak self] in self?.end() }
         // Timers stand still while the Mac sleeps, so the end is looked at again on waking.
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
+        // The schedule goes by the clock on the wall, and so its timers are set again when that clock moves.
+        for name in [Notification.Name.NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(clockChanged), name: name, object: nil)
+        }
         // Sleep left switched off by a run that ended badly.
         keepAwakeLidClosed(false)
     }
@@ -128,9 +132,14 @@ final class Awake {
     }
 
     private func keepAwakeLidClosed(_ on: Bool) {
-        // pmset is run only on a change. If it fails, the next apply tries again.
-        guard on != settings.sleepIsDisabled, LidSleep.set(disabled: on) else { return }
-        settings.sleepIsDisabled = on
+        // pmset is run only on a change. If switching sleep back on fails, the next apply tries again.
+        guard on != settings.sleepIsDisabled else { return }
+        if LidSleep.set(disabled: on) {
+            settings.sleepIsDisabled = on
+        } else if on {
+            // The rule is gone. The menu must not say that a closed Mac stays awake.
+            settings.keepsAwakeLidClosed = false
+        }
     }
 
     // MARK: Schedule
@@ -162,7 +171,11 @@ final class Awake {
     @objc private func woke() {
         // The time asleep says nothing about the load.
         tracker = nil
+        clockChanged()
+    }
+
+    @objc private func clockChanged() {
         apply()
-        followSchedule()
+        scheduleChanged()
     }
 }

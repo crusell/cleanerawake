@@ -55,7 +55,7 @@ macOS lets only an administrator switch sleep off. So the first time, CleanerAwa
 - Closing the lid may not lock the Mac, since it does not go to sleep. Lock it yourself first, with ⌃⌘Q.
 - Turning the option on also turns on *Turn Off at 20 % Battery*.
 - Sleep is switched back on when CleanerAwake turns off or quits. If the app is stopped by force, it does so the next time it opens.
-- Any app of yours can use the rule to switch sleep off and on. To remove it: `sudo rm /etc/sudoers.d/cleanerawake`.
+- Any app of yours can use the rule to switch sleep off and on. To remove it, turn the option off, then: `sudo rm /etc/sudoers.d/cleanerawake`. Without the rule the option turns itself off.
 
 ## While the Mac is busy
 

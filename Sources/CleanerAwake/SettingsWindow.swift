@@ -164,7 +164,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         refresh()
     }
 
-    func windowWillClose(_ notification: Notification) {
+    // A recording that is left has the hot key released, so it ends with the old shortcut.
+    func windowWillClose(_ notification: Notification) { cancelRecording() }
+    func windowDidResignKey(_ notification: Notification) { cancelRecording() }
+
+    private func cancelRecording() {
         if monitor != nil { finish(settings.shortcut) }
     }
 }

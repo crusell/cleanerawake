@@ -25,7 +25,7 @@
 ## Schedule
 
 - A `Schedule` is weekdays and two times of day. It answers two questions: when the window that now is in ends, and when the next one begins. Times are set by the clock, so they hold on days when the clocks change.
-- `Awake.followSchedule()` begins a session if a window is running and nothing is on, and sets one timer for the next start. It runs at launch, after waking, after a change of the schedule and when a session ends on time.
+- `Awake.followSchedule()` begins a session if a window is running and nothing is on, and sets one timer for the next start. It runs at launch, after waking, after a change of the schedule, of the time zone or of the clock, and when a session ends on time.
 - `stop()` is the user's own off, and remembers the end of the window it happened in; the schedule leaves the rest of that window alone. `end()` is every other off. A session of the user's own that ends inside a window is remembered the same way.
 - After a change of the schedule, a session that it began is replaced only if the end of its window moved.
 
@@ -37,7 +37,7 @@
 
 - No power assertion keeps a closed MacBook awake. `pmset -a disablesleep 1` does, and only root may run it.
 - `LidSleep.setUp()` writes one sudoers line through `do shell script … with administrator privileges`. `visudo -c` checks the file before it is moved into place. The user name goes into a root shell, so `LidRule` takes only plain short names.
-- After that, `sudo -n` runs the two allowed commands and never asks. `apply()` calls it only when the wanted state differs from `sleepIsDisabled`, which is saved: a run that ended badly is put right at the next launch. The wait for `sudo` does not run the run loop, so no timer fires in the middle of `apply()`.
+- After that, `sudo -n` runs the two allowed commands and never asks. `apply()` calls it only when the wanted state differs from `sleepIsDisabled`, which is saved: a run that ended badly is put right at the next launch. If switching sleep off fails, the rule is gone, and the setting is unticked. The wait for `sudo` does not run the run loop, so no timer fires in the middle of `apply()`.
 
 ## Battery
 

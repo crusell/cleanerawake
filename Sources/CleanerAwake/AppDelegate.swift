@@ -197,7 +197,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let alert = NSAlert()
         alert.messageText = "Set up keeping awake with the lid closed?"
         alert.informativeText = """
-            macOS lets only an administrator switch sleep off. CleanerAwake asks for an administrator's password once             and adds a rule that lets your account switch sleep off and on without a password.             It allows nothing else, and any app of yours can use it.
+            macOS lets only an administrator switch sleep off. CleanerAwake asks for an administrator's password once \
+            and adds a rule that lets your account switch sleep off and on without a password. \
+            It allows nothing else, and any app of yours can use it.
 
             A closed Mac that is awake gets warm. Do not put it in a bag. \
             Closing the lid may not lock it either: lock it yourself first, with ⌃⌘Q.
