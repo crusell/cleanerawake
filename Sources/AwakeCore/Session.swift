@@ -1,0 +1,48 @@
+import Foundation
+
+/// How long the Mac is kept awake. The raw value is minutes; 0 is until turned off.
+public enum Preset: Int, CaseIterable, Sendable {
+    case indefinitely = 0, minutes15 = 15, minutes30 = 30, hour1 = 60, hours2 = 120, hours4 = 240, hours8 = 480
+
+    public var duration: TimeInterval? { self == .indefinitely ? nil : TimeInterval(rawValue * 60) }
+
+    public var title: String {
+        switch rawValue {
+        case 0: "Until Turned Off"
+        case 60: "1 Hour"
+        case let m where m < 60: "\(m) Minutes"
+        default: "\(rawValue / 60) Hours"
+        }
+    }
+}
+
+/// One stretch of keeping the Mac awake. Counts by the clock, so time asleep (lid closed) counts too.
+public struct Session: Equatable, Sendable {
+    public let preset: Preset
+    /// nil: until turned off.
+    public let end: Date?
+
+    public init(_ preset: Preset, from start: Date) {
+        self.preset = preset
+        end = preset.duration.map(start.addingTimeInterval)
+    }
+
+    public func isOver(at now: Date) -> Bool { end.map { $0 <= now } ?? false }
+
+    /// For the menu: "Awake until turned off", "Awake for 1 h 5 min more".
+    public func status(at now: Date) -> String {
+        guard let end else { return "Awake until turned off" }
+        // Rounded up, so a session that has just begun shows its full length and the last minute is not "0 min".
+        let minutes = max(1, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
+        let (h, m) = (minutes / 60, minutes % 60)
+        let left = h == 0 ? "\(m) min" : m == 0 ? "\(h) h" : "\(h) h \(m) min"
+        return "Awake for \(left) more"
+    }
+}
+
+public enum Battery {
+    public static let lowPercent = 20
+
+    /// Low enough to stop keeping the Mac awake: on battery, at 20 % or less.
+    public static func isLow(percent: Int, onBattery: Bool) -> Bool { onBattery && percent <= lowPercent }
+}
