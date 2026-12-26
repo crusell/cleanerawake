@@ -5,20 +5,21 @@ struct ActivityMeter {
     private static let host = mach_host_self()
     private var ticks: host_cpu_load_info?
     private var bytes: [String: UInt32] = [:]
-    private var time: ContinuousClock.Instant?
+    private var time = ContinuousClock.now
 
-    /// CPU in percent of all cores together, network in bytes a second. nil for the first call, which has nothing to compare with.
-    mutating func sample() -> (cpu: Double, network: Double)? {
+    /// CPU in percent of all cores together, network in bytes a second (0 without `network`, which then is not read).
+    /// nil for the first call, which has nothing to compare with.
+    mutating func sample(network: Bool) -> (cpu: Double, network: Double)? {
         let now = ContinuousClock.now
-        let newTicks = Self.cpuTicks(), newBytes = Self.networkBytes()
+        let newTicks = Self.cpuTicks(), newBytes = network ? Self.networkBytes() : [:]
         defer { (ticks, bytes, time) = (newTicks, newBytes, now) }
-        guard let ticks, let newTicks, let time else { return nil }
+        guard let ticks, let newTicks else { return nil }
         // The counters are 32 bits wide and wrap, so the differences are taken wrapping too.
         let (a, b) = (ticks.cpu_ticks, newTicks.cpu_ticks)
         let busy = Double(b.0 &- a.0) + Double(b.1 &- a.1) + Double(b.3 &- a.3)   // user, system, nice
         let total = busy + Double(b.2 &- a.2)                                      // idle
         let moved = newBytes.reduce(0.0) { sum, entry in sum + (bytes[entry.key].map { Double(entry.value &- $0) } ?? 0) }
-        let seconds = max(1, Double((now - time).components.seconds))
+        let seconds = max(1, (now - time) / .seconds(1))
         return (total > 0 ? busy / total * 100 : 0, moved / seconds)
     }
 

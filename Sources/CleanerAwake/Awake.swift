@@ -1,7 +1,7 @@
 import AppKit
 import AwakeCore
 
-/// Keeps the Mac awake for a session and ends it: on time, on a low battery or when told to.
+/// Keeps the Mac awake for a session and ends it: on time, when the Mac is quiet, on a low battery or when told to.
 final class Awake {
     private(set) var session: Session?
     /// Called when a session starts or ends.
@@ -28,6 +28,7 @@ final class Awake {
 
     func start(_ preset: Preset, now: Date = .now) {
         session = Session(preset, from: now)
+        tracker = nil
         apply(now: now)
         onChange()
     }
@@ -51,38 +52,49 @@ final class Awake {
     func apply(now: Date = .now) {
         timer?.invalidate()
         timer = nil
-        tracker = nil
-        if let session, session.isOver(at: now) || !assertion.hold(display: !settings.allowsDisplaySleep) {
-            return stop()
+        if let session, session.isOver(at: now) || (settings.stopsOnLowBattery && BatteryWatch.isLow)
+            || !assertion.hold(display: !settings.allowsDisplaySleep) {
+            self.session = nil
+            onChange()
         }
         guard let session else {
+            tracker = nil
             assertion.release()
             return battery.stop()
         }
         if settings.stopsOnLowBattery { battery.start() } else { battery.stop() }
-        if let end = session.end {
-            let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stop() }
+
+        let timer: Timer
+        if session.preset == .whileBusy {
+            let rule = settings.busyRule
+            // The wait for quiet starts over only when the rule changes, and after waking.
+            if tracker?.rule != rule {
+                tracker = BusyTracker(rule: rule)
+                meter = ActivityMeter()
+                _ = meter.sample(network: rule.countsNetwork)
             }
-            timer.tolerance = 1
-            RunLoop.main.add(timer, forMode: .common)
-            self.timer = timer
-        } else if session.preset == .whileBusy {
-            // Starts over after a change of the rule and after waking: the time asleep says nothing about the load.
-            tracker = BusyTracker(rule: settings.busyRule)
-            meter = ActivityMeter()
-            _ = meter.sample()
-            let timer = Timer(timeInterval: Self.sampleInterval, repeats: true) { [weak self] _ in
+            timer = Timer(timeInterval: Self.sampleInterval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self, let load = self.meter.sample() else { return }
+                    guard let self, let load = self.meter.sample(network: rule.countsNetwork) else { return }
                     self.sample(cpu: load.cpu, network: load.network)
                 }
             }
             timer.tolerance = 5
-            RunLoop.main.add(timer, forMode: .common)
-            self.timer = timer
+        } else {
+            tracker = nil
+            guard let end = session.end else { return }
+            timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop() }
+            }
+            timer.tolerance = 1
         }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
-    @objc private func woke() { apply() }
+    @objc private func woke() {
+        // The time asleep says nothing about the load.
+        tracker = nil
+        apply()
+    }
 }

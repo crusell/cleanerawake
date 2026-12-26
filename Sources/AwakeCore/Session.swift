@@ -4,23 +4,28 @@ import Foundation
 public enum Preset: Int, CaseIterable, Sendable {
     case indefinitely = 0, whileBusy = -1, minutes15 = 15, minutes30 = 30, hour1 = 60, hours2 = 120, hours4 = 240, hours8 = 480
 
-    public var duration: TimeInterval? { rawValue <= 0 ? nil : TimeInterval(rawValue * 60) }
+    public var duration: TimeInterval? {
+        switch self {
+        case .indefinitely, .whileBusy: nil
+        default: TimeInterval(rawValue * 60)
+        }
+    }
 
     public var title: String {
-        switch rawValue {
-        case 0: "Until Turned Off"
-        case -1: "While the Mac Is Busy"
-        case 60: "1 Hour"
-        case let m where m < 60: "\(m) Minutes"
+        switch self {
+        case .indefinitely: "Until Turned Off"
+        case .whileBusy: "While the Mac Is Busy"
+        case .minutes15, .minutes30: "\(rawValue) Minutes"
+        case .hour1: "1 Hour"
         default: "\(rawValue / 60) Hours"
         }
     }
 }
 
 /// One stretch of keeping the Mac awake. Counts by the clock, so time asleep (lid closed) counts too.
-public struct Session: Equatable, Sendable {
+public struct Session: Sendable {
     public let preset: Preset
-    /// nil: until turned off.
+    /// nil: no set time. Until turned off, or until the Mac is quiet.
     public let end: Date?
 
     public init(_ preset: Preset, from start: Date) {

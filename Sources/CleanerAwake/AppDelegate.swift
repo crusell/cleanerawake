@@ -69,12 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(toggleItem)
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: "Keep Awake"))
-        presetItems = Preset.allCases.map { preset in
-            let item = NSMenuItem(title: preset.title, action: #selector(pick), keyEquivalent: "")
-            item.representedObject = preset
-            return item
-        }
-        presetItems.forEach(menu.addItem)
+        presetItems = choices(Preset.allCases.map(\.rawValue), in: menu, #selector(pick)) { Preset(rawValue: $0)?.title ?? "" }
         menu.addItem(withTitle: "Busy Means", action: nil, keyEquivalent: "").submenu = makeBusyMenu()
         menu.addItem(.separator())
         menu.addItem(displayItem)
@@ -95,21 +90,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The rule for While the Mac Is Busy.
     private func makeBusyMenu() -> NSMenu {
         let menu = NSMenu()
-        func choices(_ values: [Int], _ title: (Int) -> String, _ action: Selector) -> [NSMenuItem] {
-            values.map { value in
-                let item = NSMenuItem(title: title(value), action: action, keyEquivalent: "")
-                item.tag = value
-                menu.addItem(item)
-                return item
-            }
-        }
         menu.addItem(.sectionHeader(title: "CPU Load of at Least"))
-        cpuItems = choices(BusyRule.cpuChoices, { "\($0) %" }, #selector(pickCPU))
+        cpuItems = choices(BusyRule.cpuChoices, in: menu, #selector(pickCPU)) { "\($0) %" }
+        networkItem.target = self
         menu.addItem(networkItem)
         menu.addItem(.sectionHeader(title: "Turn Off When Quiet For"))
-        quietItems = choices(BusyRule.quietChoices, { "\($0) Minutes" }, #selector(pickQuiet))
-        for item in menu.items where item.action != nil { item.target = self }
+        quietItems = choices(BusyRule.quietChoices, in: menu, #selector(pickQuiet)) { "\($0) Minutes" }
         return menu
+    }
+
+    /// Adds one item per value, which it carries as its tag. One of them gets the check mark.
+    private func choices(_ values: [Int], in menu: NSMenu, _ action: Selector, title: (Int) -> String) -> [NSMenuItem] {
+        values.map { value in
+            let item = NSMenuItem(title: title(value), action: action, keyEquivalent: "")
+            item.tag = value
+            item.target = self
+            menu.addItem(item)
+            return item
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -119,11 +117,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in quietItems { item.state = item.tag == rule.quietMinutes ? .on : .off }
         networkItem.state = rule.countsNetwork ? .on : .off
         toggleItem.title = awake.isOn ? "Turn Off" : "Turn On"
-        for item in presetItems {
-            let preset = item.representedObject as? Preset
-            // While off, the mark shows what a click on the icon starts.
-            item.state = preset == (awake.session?.preset ?? settings.preset) ? .on : .off
-        }
+        // While off, the mark shows what a click on the icon starts.
+        let preset = awake.session?.preset ?? settings.preset
+        for item in presetItems { item.state = item.tag == preset.rawValue ? .on : .off }
         displayItem.state = settings.allowsDisplaySleep ? .on : .off
         batteryItem.state = settings.stopsOnLowBattery ? .on : .off
         startItem.state = settings.startsAwake ? .on : .off
@@ -132,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func pick(_ item: NSMenuItem) {
-        guard let preset = item.representedObject as? Preset else { return }
+        guard let preset = Preset(rawValue: item.tag) else { return }
         settings.preset = preset
         start(preset)
     }

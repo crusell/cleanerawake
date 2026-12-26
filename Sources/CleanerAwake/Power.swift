@@ -7,13 +7,15 @@ import IOKit.pwr_mgt
 final class Assertion {
     static let name = "CleanerAwake is keeping the Mac awake"
     private var id = IOPMAssertionID(kIOPMNullAssertionID)
+    private var keepsDisplay = false
 
     var isHeld: Bool { id != kIOPMNullAssertionID }
 
-    /// Replaces an assertion already held. With `display` the screen stays on too, and the screen saver and lock stay away.
-    @discardableResult
+    /// Replaces an assertion of the other kind. With `display` the screen stays on too, and the screen saver and lock stay away.
     func hold(display: Bool) -> Bool {
+        if isHeld, keepsDisplay == display { return true }
         release()
+        keepsDisplay = display
         let type = display ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep
         let status = IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), Self.name as CFString, &id)
         if status != kIOReturnSuccess { id = IOPMAssertionID(kIOPMNullAssertionID) }
@@ -61,7 +63,9 @@ final class BatteryWatch {
         self.source = nil
     }
 
+    static var isLow: Bool { reading().map { Battery.isLow(percent: $0.percent, onBattery: $0.onBattery) } ?? false }
+
     private func changed() {
-        if let r = Self.reading(), Battery.isLow(percent: r.percent, onBattery: r.onBattery) { onLow() }
+        if Self.isLow { onLow() }
     }
 }

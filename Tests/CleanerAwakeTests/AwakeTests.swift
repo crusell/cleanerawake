@@ -88,12 +88,12 @@ import Testing
 
     @Test func meterReadsTheLoad() throws {
         var meter = ActivityMeter()
-        let first = meter.sample()
+        let first = meter.sample(network: true)
         #expect(first == nil)
         // Something to measure.
         var x = 0.0
         for i in 0..<20_000_000 { x += Double(i).squareRoot() }
-        let second = meter.sample()
+        let second = meter.sample(network: true)
         let load = try #require(second)
         #expect(x > 0 && load.cpu > 0 && load.cpu <= 100 && load.network >= 0)
     }

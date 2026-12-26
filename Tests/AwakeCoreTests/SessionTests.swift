@@ -41,18 +41,16 @@ import Testing
     @Test func quietLongEnoughEndsIt() {
         var tracker = BusyTracker(rule: BusyRule(cpuPercent: 10, quietMinutes: 2))
         #expect(tracker.status(at: start) == "Awake while the Mac is busy")
-        var done = tracker.add(cpu: 80, network: 0, at: start)
-        #expect(!done && tracker.status(at: start) == "Awake, the Mac is busy: CPU 80 %")
-        done = tracker.add(cpu: 3, network: 0, at: start + 30)
-        done = tracker.add(cpu: 3, network: 0, at: start + 120) || done
-        #expect(!done && tracker.status(at: start + 120) == "Awake, quiet for 1 of 2 min: CPU 3 %")
-        // A burst starts the wait over.
-        done = tracker.add(cpu: 50, network: 0, at: start + 140)
-        done = tracker.add(cpu: 3, network: 0, at: start + 150) || done
-        done = tracker.add(cpu: 3, network: 0, at: start + 269) || done
-        #expect(!done)
-        done = tracker.add(cpu: 3, network: 0, at: start + 270)
-        #expect(done)
+        // A burst at 140 s starts the wait over.
+        let samples: [(cpu: Double, at: Double, done: Bool)] = [
+            (80, 0, false), (3, 30, false), (3, 120, false), (50, 140, false), (3, 150, false), (3, 269, false), (3, 270, true),
+        ]
+        for sample in samples {
+            let done = tracker.add(cpu: sample.cpu, network: 0, at: start + sample.at)
+            #expect(done == sample.done, "at \(sample.at) s")
+            if sample.at == 0 { #expect(tracker.status(at: start) == "Awake, the Mac is busy: CPU 80 %") }
+            if sample.at == 120 { #expect(tracker.status(at: start + 120) == "Awake, quiet for 1 of 2 min: CPU 3 %") }
+        }
     }
 
     @Test func lowBattery() {
