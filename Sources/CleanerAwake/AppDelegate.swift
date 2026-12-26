@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settings.startsAwake { awake.start(settings.preset) } else { showState() }
         awake.followSchedule()
         HotKey.shared.action = { [weak self] in self?.toggle() }
-        if let shortcut = settings.shortcut { HotKey.shared.set(shortcut) }
+        HotKey.shared.set(settings.shortcut)
         // The menu bar comes first.
         DispatchQueue.main.async { _ = self.updater }
     }
@@ -199,7 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.informativeText = """
             macOS lets only an administrator switch sleep off. CleanerAwake asks for an administrator's password once             and adds a rule that lets your account switch sleep off and on without a password.             It allows nothing else, and any app of yours can use it.
 
-            A closed Mac that is awake gets warm. Do not put it in a bag.
+            A closed Mac that is awake gets warm. Do not put it in a bag. \
+            Closing the lid may not lock it either: lock it yourself first, with ⌃⌘Q.
             """
         alert.addButton(withTitle: "Set Up")
         alert.addButton(withTitle: "Cancel")

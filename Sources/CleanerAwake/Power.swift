@@ -35,9 +35,9 @@ enum LidSleep {
     private static let rulePath = "/etc/sudoers.d/cleanerawake"
 
     /// True once the rule is there, as sudo sees it.
-    static var isSetUp: Bool { sudo(["-l", LidRule.pmset] + LidRule.arguments(disabled: true)) }
+    static var isSetUp: Bool { sudo(["-l"] + LidRule.command(disabled: true)) }
 
-    static func set(disabled: Bool) -> Bool { sudo([LidRule.pmset] + LidRule.arguments(disabled: disabled)) }
+    static func set(disabled: Bool) -> Bool { sudo(LidRule.command(disabled: disabled)) }
 
     /// Asks for an administrator's password and writes the rule. False if the user says no.
     static func setUp() -> Bool {
@@ -57,8 +57,11 @@ enum LidSleep {
         process.arguments = ["-n"] + arguments
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        // Not waitUntilExit: it runs the run loop, and a timer that fired there would change the session half-way through apply.
+        let done = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in done.signal() }
         guard (try? process.run()) != nil else { return false }
-        process.waitUntilExit()
+        done.wait()
         return process.terminationStatus == 0
     }
 }

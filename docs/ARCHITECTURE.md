@@ -5,12 +5,12 @@
 ## Staying awake
 
 - One IOKit power assertion, the mechanism `caffeinate` uses: `PreventUserIdleDisplaySleep`, or `PreventUserIdleSystemSleep` with *Allow Display to Sleep*. macOS releases it if the app quits or crashes.
-- It stops idle sleep only. Closing the lid and Apple menu › Sleep work as usual.
-- `Awake.apply()` is the one place that brings the assertion, the timer and the battery watch in line with the session and the settings. It runs after every change and after waking.
+- It stops idle sleep only. Closing the lid and Apple menu › Sleep work as usual, unless the lid option is on.
+- `Awake.apply()` is the one place that brings the assertion, the timer, the battery watch and the lid in line with the session and the settings. It runs after every change and after waking.
 
 ## Sessions
 
-- A `Preset` is minutes, 0 for until turned off, or -1 for while the Mac is busy. A `Session` is a preset and the moment it ends, if any.
+- A `Preset` is minutes, 0 for until turned off, or -1 for while the Mac is busy. A `Session` is a preset and the moment it ends, if any. A session that the schedule began has no preset.
 - A timed session ends by one timer. Timers stand still while the Mac sleeps, so the end is checked again on waking: time asleep counts.
 - The menu text is worked out when the menu opens. Nothing ticks in the menu bar.
 
@@ -21,6 +21,23 @@
 - Loopback is left out. Traffic through a VPN is counted twice, which only makes busy look busier.
 - The tracker starts over when the rule changes and after waking: time asleep says nothing about the load.
 - Sampling runs only during such a session. Otherwise the app has no repeating timer.
+
+## Schedule
+
+- A `Schedule` is weekdays and two times of day. It answers two questions: when the window that now is in ends, and when the next one begins. Times are set by the clock, so they hold on days when the clocks change.
+- `Awake.followSchedule()` begins a session if a window is running and nothing is on, and sets one timer for the next start. It runs at launch, after waking, after a change of the schedule and when a session ends on time.
+- `stop()` is the user's own off, and remembers the end of the window it happened in; the schedule leaves the rest of that window alone. `end()` is every other off. A session of the user's own that ends inside a window is remembered the same way.
+- After a change of the schedule, a session that it began is replaced only if the end of its window moved.
+
+## Shortcut
+
+- One Carbon hot key (`RegisterEventHotKey`), registered only if a shortcut is set. It needs no Accessibility access. It is released while a new one is recorded.
+
+## Lid closed
+
+- No power assertion keeps a closed MacBook awake. `pmset -a disablesleep 1` does, and only root may run it.
+- `LidSleep.setUp()` writes one sudoers line through `do shell script … with administrator privileges`. `visudo -c` checks the file before it is moved into place. The user name goes into a root shell, so `LidRule` takes only plain short names.
+- After that, `sudo -n` runs the two allowed commands and never asks. `apply()` calls it only when the wanted state differs from `sleepIsDisabled`, which is saved: a run that ended badly is put right at the next launch. The wait for `sudo` does not run the run loop, so no timer fires in the middle of `apply()`.
 
 ## Battery
 

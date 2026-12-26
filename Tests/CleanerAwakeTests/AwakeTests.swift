@@ -86,7 +86,7 @@ import Testing
         }
     }
 
-    @Test func newSettingsRoundTrip() {
+    @Test func shortcutAndScheduleRoundTrip() {
         withSettings { settings, defaults in
             #expect(settings.shortcut == nil && !settings.schedule.isOn && !settings.keepsAwakeLidClosed && !settings.sleepIsDisabled)
             settings.shortcut = Shortcut(keyCode: 0, modifiers: Shortcut.control | Shortcut.option, key: "A")
@@ -122,6 +122,12 @@ import Testing
             awake.followSchedule(now: noon + 24 * 3600)
             #expect(awake.isOn)
 
+            // A set time of the user's own that ends inside the window keeps the schedule out of the rest of it.
+            awake.start(.minutes15, now: noon)
+            awake.apply(now: noon + 16 * 60)
+            awake.followSchedule(now: noon + 17 * 60)
+            #expect(!awake.isOn)
+
             // A session of the user's own is left alone, and outlives a change of the schedule.
             awake.start(.indefinitely, now: noon)
             settings.schedule.isOn = false
@@ -133,6 +139,15 @@ import Testing
             settings.schedule.isOn = true
             awake.scheduleChanged(now: noon)
             #expect(awake.isOn)
+            // A change that leaves the end of the window alone leaves the session alone; another end moves it.
+            var changes = 0
+            awake.onChange = { changes += 1 }
+            settings.schedule.from = 600
+            awake.scheduleChanged(now: noon)
+            #expect(awake.isOn && changes == 0)
+            settings.schedule.to = 1080
+            awake.scheduleChanged(now: noon)
+            #expect(awake.session?.end == noon + 6 * 3600)
             settings.schedule.isOn = false
             awake.scheduleChanged(now: noon)
             #expect(!awake.isOn && heldTypes().isEmpty)

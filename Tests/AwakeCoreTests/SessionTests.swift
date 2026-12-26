@@ -72,22 +72,25 @@ import Testing
         calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
     }
 
+    private func end(_ schedule: Schedule, _ now: Date) -> Date? { schedule.end(ofWindowAt: now, calendar: calendar) }
+    private func next(_ schedule: Schedule, _ now: Date) -> Date? { schedule.nextStart(after: now, calendar: calendar) }
+
     @Test func scheduleKnowsItsWindow() {
         var schedule = Schedule()
-        #expect(schedule.end(ofWindowAt: date(21, 12), calendar: calendar) == nil)   // off
+        #expect(end(schedule, date(21, 12)) == nil)   // off
         schedule.isOn = true
         #expect(schedule.isValid && schedule.weekdays == [2, 3, 4, 5, 6] && schedule.from == 540 && schedule.to == 1020)
-        #expect(schedule.end(ofWindowAt: date(21, 9), calendar: calendar) == date(21, 17))
-        #expect(schedule.end(ofWindowAt: date(21, 16, 59), calendar: calendar) == date(21, 17))
-        #expect(schedule.end(ofWindowAt: date(21, 17), calendar: calendar) == nil)
-        #expect(schedule.end(ofWindowAt: date(21, 8, 59), calendar: calendar) == nil)
-        #expect(schedule.end(ofWindowAt: date(26, 12), calendar: calendar) == nil)   // Saturday
+        #expect(end(schedule, date(21, 9)) == date(21, 17))
+        #expect(end(schedule, date(21, 16, 59)) == date(21, 17))
+        #expect(end(schedule, date(21, 17)) == nil)
+        #expect(end(schedule, date(21, 8, 59)) == nil)
+        #expect(end(schedule, date(26, 12)) == nil)   // Saturday
 
-        #expect(schedule.nextStart(after: date(21, 8), calendar: calendar) == date(21, 9))
-        #expect(schedule.nextStart(after: date(21, 9), calendar: calendar) == date(22, 9))
-        #expect(schedule.nextStart(after: date(25, 12), calendar: calendar) == date(28, 9))   // Friday to Monday
+        #expect(next(schedule, date(21, 8)) == date(21, 9))
+        #expect(next(schedule, date(21, 9)) == date(22, 9))
+        #expect(next(schedule, date(25, 12)) == date(28, 9))   // Friday to Monday
         schedule.weekdays = []
-        #expect(schedule.nextStart(after: date(21, 8), calendar: calendar) == nil)
+        #expect(next(schedule, date(21, 8)) == nil)
     }
 
     @Test func scheduleRunsPastMidnight() {
@@ -95,14 +98,14 @@ import Testing
         schedule.isOn = true
         schedule.weekdays = [6]   // Friday
         (schedule.from, schedule.to) = (22 * 60, 6 * 60)
-        #expect(schedule.end(ofWindowAt: date(25, 23), calendar: calendar) == date(26, 6))
-        #expect(schedule.end(ofWindowAt: date(26, 5), calendar: calendar) == date(26, 6))    // Saturday morning, Friday's window
-        #expect(schedule.end(ofWindowAt: date(25, 5), calendar: calendar) == nil)            // Friday morning: Thursday has none
-        #expect(schedule.nextStart(after: date(26, 5), calendar: calendar) == date(32, 22))  // the Friday after
+        #expect(end(schedule, date(25, 23)) == date(26, 6))
+        #expect(end(schedule, date(26, 5)) == date(26, 6))    // Saturday morning, Friday's window
+        #expect(end(schedule, date(25, 5)) == nil)            // Friday morning: Thursday has none
+        #expect(next(schedule, date(26, 5)) == date(25 + 7, 22))  // the Friday after, 1 January
 
         // The same time twice is a whole day.
         (schedule.from, schedule.to) = (8 * 60, 8 * 60)
-        #expect(schedule.end(ofWindowAt: date(25, 8), calendar: calendar) == date(26, 8))
+        #expect(end(schedule, date(25, 8)) == date(26, 8))
     }
 
     @Test func scheduleKeepsTheClockWhenTheClocksChange() {
@@ -112,7 +115,7 @@ import Testing
         schedule.weekdays = [1]
         let noon = calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 12))!
         let five = calendar.date(from: DateComponents(year: 2027, month: 3, day: 28, hour: 17))!
-        #expect(schedule.end(ofWindowAt: noon, calendar: calendar) == five)
+        #expect(end(schedule, noon) == five)
     }
 
     @Test func scheduleRefusesOddValues() {

@@ -16,7 +16,7 @@ final class Awake {
     private var tracker: BusyTracker?
     /// Fires when the schedule's next window begins.
     private var scheduleTimer: Timer?
-    /// The end of the window that the user turned it off in. The schedule leaves the rest of that window alone.
+    /// The end of the window that the user turned it off in. The schedule leaves that window alone.
     private var skipUntil: Date?
 
     /// Seconds between two looks at the load.
@@ -44,19 +44,25 @@ final class Awake {
         onChange()
     }
 
-    /// The user's own off. Inside a window of the schedule, the rest of that window is then left alone.
+    /// The user's own off. Inside a window of the schedule, the schedule then leaves the rest of that window alone.
     func stop(now: Date = .now) {
         guard isOn else { return }
         skipUntil = settings.schedule.end(ofWindowAt: now)
-        end()
+        end(now: now)
     }
 
     /// Off, whatever the reason.
-    func end() {
+    func end(now: Date = .now) {
         guard isOn else { return }
-        session = nil
-        apply()
+        forgetSession(now: now)
+        apply(now: now)
         onChange()
+    }
+
+    /// A session of the user's own that ends inside a window of the schedule keeps the schedule out of the rest of it, as their own off does.
+    private func forgetSession(now: Date) {
+        if session?.preset != nil { skipUntil = settings.schedule.end(ofWindowAt: now) }
+        session = nil
     }
 
     /// For the menu. nil while off.
@@ -73,7 +79,7 @@ final class Awake {
         timer = nil
         if let session, session.isOver(at: now) || (settings.stopsOnLowBattery && BatteryWatch.isLow)
             || !assertion.hold(display: !settings.allowsDisplaySleep) {
-            self.session = nil
+            forgetSession(now: now)
             onChange()
         }
         guard let session else {
@@ -104,17 +110,21 @@ final class Awake {
         } else {
             tracker = nil
             guard let end = session.end else { return }
-            timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.end()
-                    // A window that begins as this one ends.
-                    self?.followSchedule()
-                }
+            timer = Self.once(at: end) { [weak self] in
+                self?.end()
+                // A window that begins as this one ends.
+                self?.followSchedule()
             }
-            timer.tolerance = 1
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    /// A timer that fires once, at `date`. Not yet on a run loop.
+    private static func once(at date: Date, _ fire: @escaping @MainActor @Sendable () -> Void) -> Timer {
+        let timer = Timer(fire: date, interval: 0, repeats: false) { _ in MainActor.assumeIsolated(fire) }
+        timer.tolerance = 1
+        return timer
     }
 
     private func keepAwakeLidClosed(_ on: Bool) {
@@ -130,22 +140,22 @@ final class Awake {
         scheduleTimer?.invalidate()
         scheduleTimer = nil
         let schedule = settings.schedule
-        if !isOn, let end = schedule.end(ofWindowAt: now), skipUntil.map({ $0 <= now }) ?? true {
+        // Not the window that the user turned it off in.
+        if !isOn, let end = schedule.end(ofWindowAt: now), end != skipUntil {
             begin(Session(until: end), now: now)
         }
         guard let next = schedule.nextStart(after: now) else { return }
-        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.followSchedule() }
-        }
-        timer.tolerance = 1
+        let timer = Self.once(at: next) { [weak self] in self?.followSchedule() }
         RunLoop.main.add(timer, forMode: .common)
         scheduleTimer = timer
     }
 
-    /// After a change of the schedule: a session that it began ends, and it is followed anew.
+    /// After a change of the schedule: a session that it began follows the window as it is now.
+    /// A change that leaves the window's end alone leaves the session alone too.
     func scheduleChanged(now: Date = .now) {
-        skipUntil = nil
-        if let session, session.preset == nil { end() }
+        let schedule = settings.schedule
+        if !schedule.isOn { skipUntil = nil }
+        if let session, session.preset == nil, session.end != schedule.end(ofWindowAt: now) { end(now: now) }
         followSchedule(now: now)
     }
 

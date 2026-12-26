@@ -29,36 +29,28 @@ public struct Schedule: Codable, Equatable, Sendable {
         return DateInterval(start: start, end: end)
     }
 
+    /// The windows that begin on the days from `now`, counted in `days`. None while the schedule is off.
+    private func windows(_ days: ClosedRange<Int>, from now: Date, _ calendar: Calendar) -> [DateInterval] {
+        guard isOn else { return [] }
+        return days.compactMap { calendar.date(byAdding: .day, value: $0, to: now).flatMap { window(beginningOn: $0, calendar) } }
+    }
+
     /// When the window that `now` is in ends. nil outside every window, and while the schedule is off.
     public func end(ofWindowAt now: Date, calendar: Calendar = .current) -> Date? {
-        guard isOn else { return nil }
-        // Today's window, or yesterday's if it runs past midnight.
-        for daysBack in [0, 1] {
-            if let day = calendar.date(byAdding: .day, value: -daysBack, to: now), let window = window(beginningOn: day, calendar),
-               window.start <= now, now < window.end {
-                return window.end
-            }
-        }
-        return nil
+        // Yesterday's window too: it may run past midnight.
+        windows(-1...0, from: now, calendar).first { $0.start <= now && now < $0.end }?.end
     }
 
     /// When the next window begins, after `now`.
     public func nextStart(after now: Date, calendar: Calendar = .current) -> Date? {
-        guard isOn else { return nil }
-        for daysOn in 0...7 {
-            if let day = calendar.date(byAdding: .day, value: daysOn, to: now), let window = window(beginningOn: day, calendar),
-               window.start > now {
-                return window.start
-            }
-        }
-        return nil
+        windows(0...7, from: now, calendar).first { $0.start > now }?.start
     }
 }
 
 /// Keeping awake with the lid closed takes `pmset disablesleep`, which only root may run.
 public enum LidRule {
-    public static let pmset = "/usr/bin/pmset"
-    public static func arguments(disabled: Bool) -> [String] { ["-a", "disablesleep", disabled ? "1" : "0"] }
+    /// The command that switches sleep off, or on again.
+    public static func command(disabled: Bool) -> [String] { ["/usr/bin/pmset", "-a", "disablesleep", disabled ? "1" : "0"] }
 
     /// The sudoers line that lets `user` run those two commands, and nothing else, without a password.
     /// nil for a name that is not plainly a short user name: the line is written by a root shell.
@@ -66,7 +58,7 @@ public enum LidRule {
         // ALL is sudoers' word for everybody.
         guard !user.isEmpty, user.first != "-", user.uppercased() != "ALL",
               user.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "_-.".contains($0)) }) else { return nil }
-        let commands = [false, true].map { ([pmset] + arguments(disabled: $0)).joined(separator: " ") }
+        let commands = [false, true].map { command(disabled: $0).joined(separator: " ") }
         return "\(user) ALL=(root) NOPASSWD: \(commands.joined(separator: ", "))"
     }
 }
