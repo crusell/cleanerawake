@@ -1,14 +1,15 @@
 import Foundation
 
-/// How long the Mac is kept awake. The raw value is minutes; 0 is until turned off.
+/// How long the Mac is kept awake. The raw value is minutes; 0 is until turned off, -1 until the Mac is quiet (see `BusyRule`).
 public enum Preset: Int, CaseIterable, Sendable {
-    case indefinitely = 0, minutes15 = 15, minutes30 = 30, hour1 = 60, hours2 = 120, hours4 = 240, hours8 = 480
+    case indefinitely = 0, whileBusy = -1, minutes15 = 15, minutes30 = 30, hour1 = 60, hours2 = 120, hours4 = 240, hours8 = 480
 
-    public var duration: TimeInterval? { self == .indefinitely ? nil : TimeInterval(rawValue * 60) }
+    public var duration: TimeInterval? { rawValue <= 0 ? nil : TimeInterval(rawValue * 60) }
 
     public var title: String {
         switch rawValue {
         case 0: "Until Turned Off"
+        case -1: "While the Mac Is Busy"
         case 60: "1 Hour"
         case let m where m < 60: "\(m) Minutes"
         default: "\(rawValue / 60) Hours"

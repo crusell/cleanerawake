@@ -69,4 +69,32 @@ import Testing
             #expect(!awake.isOn && heldTypes().isEmpty)
         }
     }
+
+    @Test func busySessionEndsWhenQuiet() {
+        withSettings { settings, defaults in
+            settings.busyRule = BusyRule(cpuPercent: 20, quietMinutes: 2, countsNetwork: false)
+            #expect(Settings(defaults).busyRule == settings.busyRule)
+            let awake = Awake(settings: settings)
+            let start = Date.now
+            awake.start(.whileBusy, now: start)
+            awake.sample(cpu: 90, network: 0, now: start + 30)
+            awake.sample(cpu: 1, network: 9_000_000, now: start + 60)
+            awake.sample(cpu: 1, network: 0, now: start + 179)
+            #expect(awake.isOn && awake.status(at: start + 179) == "Awake, quiet for 1 of 2 min: CPU 1 %")
+            awake.sample(cpu: 1, network: 0, now: start + 180)
+            #expect(!awake.isOn && heldTypes().isEmpty && awake.status() == nil)
+        }
+    }
+
+    @Test func meterReadsTheLoad() throws {
+        var meter = ActivityMeter()
+        let first = meter.sample()
+        #expect(first == nil)
+        // Something to measure.
+        var x = 0.0
+        for i in 0..<20_000_000 { x += Double(i).squareRoot() }
+        let second = meter.sample()
+        let load = try #require(second)
+        #expect(x > 0 && load.cpu > 0 && load.cpu <= 100 && load.network >= 0)
+    }
 }

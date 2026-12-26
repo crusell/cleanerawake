@@ -17,7 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let startItem = NSMenuItem(title: "Turn On at Launch", action: #selector(toggleStartsAwake), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
     private let autoUpdateItem = NSMenuItem(title: "Check Automatically", action: #selector(toggleAutoUpdate), keyEquivalent: "")
+    private let networkItem = NSMenuItem(title: "Downloads and Uploads Count", action: #selector(toggleNetwork), keyEquivalent: "")
     private var presetItems: [NSMenuItem] = []
+    private var cpuItems: [NSMenuItem] = []
+    private var quietItems: [NSMenuItem] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = statusItem.button {
@@ -72,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return item
         }
         presetItems.forEach(menu.addItem)
+        menu.addItem(withTitle: "Busy Means", action: nil, keyEquivalent: "").submenu = makeBusyMenu()
         menu.addItem(.separator())
         menu.addItem(displayItem)
         // Hidden on a Mac without a battery.
@@ -88,8 +92,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
+    /// The rule for While the Mac Is Busy.
+    private func makeBusyMenu() -> NSMenu {
+        let menu = NSMenu()
+        func choices(_ values: [Int], _ title: (Int) -> String, _ action: Selector) -> [NSMenuItem] {
+            values.map { value in
+                let item = NSMenuItem(title: title(value), action: action, keyEquivalent: "")
+                item.tag = value
+                menu.addItem(item)
+                return item
+            }
+        }
+        menu.addItem(.sectionHeader(title: "CPU Load of at Least"))
+        cpuItems = choices(BusyRule.cpuChoices, { "\($0) %" }, #selector(pickCPU))
+        menu.addItem(networkItem)
+        menu.addItem(.sectionHeader(title: "Turn Off When Quiet For"))
+        quietItems = choices(BusyRule.quietChoices, { "\($0) Minutes" }, #selector(pickQuiet))
+        for item in menu.items where item.action != nil { item.target = self }
+        return menu
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        statusLine.title = awake.session?.status(at: .now) ?? "Off: the Mac sleeps as usual"
+        statusLine.title = awake.status() ?? "Off: the Mac sleeps as usual"
+        let rule = settings.busyRule
+        for item in cpuItems { item.state = item.tag == rule.cpuPercent ? .on : .off }
+        for item in quietItems { item.state = item.tag == rule.quietMinutes ? .on : .off }
+        networkItem.state = rule.countsNetwork ? .on : .off
         toggleItem.title = awake.isOn ? "Turn Off" : "Turn On"
         for item in presetItems {
             let preset = item.representedObject as? Preset
@@ -107,6 +135,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let preset = item.representedObject as? Preset else { return }
         settings.preset = preset
         start(preset)
+    }
+
+    @objc private func pickCPU(_ item: NSMenuItem) {
+        settings.busyRule.cpuPercent = item.tag
+        awake.apply()
+    }
+
+    @objc private func pickQuiet(_ item: NSMenuItem) {
+        settings.busyRule.quietMinutes = item.tag
+        awake.apply()
+    }
+
+    @objc private func toggleNetwork() {
+        settings.busyRule.countsNetwork.toggle()
+        awake.apply()
     }
 
     @objc private func toggleDisplaySleep() {

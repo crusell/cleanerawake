@@ -10,6 +10,14 @@ final class Settings {
     var allowsDisplaySleep: Bool { didSet { defaults.set(allowsDisplaySleep, forKey: "AllowDisplaySleep") } }
     var stopsOnLowBattery: Bool { didSet { defaults.set(stopsOnLowBattery, forKey: "StopOnLowBattery") } }
     var startsAwake: Bool { didSet { defaults.set(startsAwake, forKey: "StartAwake") } }
+    /// For While the Mac Is Busy.
+    var busyRule: BusyRule {
+        didSet {
+            defaults.set(busyRule.cpuPercent, forKey: "BusyCPU")
+            defaults.set(busyRule.quietMinutes, forKey: "BusyQuietMinutes")
+            defaults.set(busyRule.countsNetwork, forKey: "BusyCountsNetwork")
+        }
+    }
 
     init(_ defaults: UserDefaults) {
         self.defaults = defaults
@@ -18,5 +26,10 @@ final class Settings {
         allowsDisplaySleep = defaults.bool(forKey: "AllowDisplaySleep")
         stopsOnLowBattery = defaults.bool(forKey: "StopOnLowBattery")
         startsAwake = defaults.bool(forKey: "StartAwake")
+        var rule = BusyRule()
+        if let cpu = defaults.object(forKey: "BusyCPU") as? Int, BusyRule.cpuChoices.contains(cpu) { rule.cpuPercent = cpu }
+        if let quiet = defaults.object(forKey: "BusyQuietMinutes") as? Int, BusyRule.quietChoices.contains(quiet) { rule.quietMinutes = quiet }
+        if let network = defaults.object(forKey: "BusyCountsNetwork") as? Bool { rule.countsNetwork = network }
+        busyRule = rule
     }
 }
