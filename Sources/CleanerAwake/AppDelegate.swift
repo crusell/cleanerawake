@@ -202,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             It allows nothing else, and any app of yours can use it.
 
             A closed Mac that is awake gets warm. Do not put it in a bag. \
-            Closing the lid may not lock it either: lock it yourself first, with ⌃⌘Q.
+            CleanerAwake locks it when you close the lid, unless another display is connected.
             """
         alert.addButton(withTitle: "Set Up")
         alert.addButton(withTitle: "Cancel")

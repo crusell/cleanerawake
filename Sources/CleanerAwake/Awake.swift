@@ -10,6 +10,7 @@ final class Awake {
     private let settings: Settings
     private let assertion = Assertion()
     private let battery = BatteryWatch()
+    private let lid = LidWatch()
     private var timer: Timer?
     // Only for a session that lasts while the Mac is busy.
     private var meter = ActivityMeter()
@@ -136,6 +137,8 @@ final class Awake {
         guard on != settings.sleepIsDisabled else { return }
         if LidSleep.set(disabled: on) {
             settings.sleepIsDisabled = on
+            // A closed Mac that does not sleep does not lock by itself.
+            if on { lid.start() } else { lid.stop() }
         } else if on {
             // The rule is gone. The menu must not say that a closed Mac stays awake.
             settings.keepsAwakeLidClosed = false

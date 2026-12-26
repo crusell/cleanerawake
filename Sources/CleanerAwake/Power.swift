@@ -1,4 +1,5 @@
 import AwakeCore
+import CoreGraphics
 import Foundation
 import IOKit.ps
 import IOKit.pwr_mgt
@@ -63,6 +64,47 @@ enum LidSleep {
         guard (try? process.run()) != nil else { return false }
         done.wait()
         return process.terminationStatus == 0
+    }
+}
+
+/// Locks the Mac when its lid closes. Watched only while sleep is switched off for the lid: a Mac that sleeps locks by itself.
+final class LidWatch {
+    private var port: IONotificationPortRef?
+    private var notifier: io_object_t = 0
+
+    func start() {
+        guard port == nil else { return }
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard root != 0, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        defer { IOObjectRelease(root) }
+        let callback: IOServiceInterestCallback = { _, _, type, argument in
+            // kIOPMMessageClamshellStateChange, with kClamshellStateBit set for a closed lid. Swift does not see the macro.
+            guard type == 0xE003_4100, UInt(bitPattern: argument) & 1 != 0 else { return }
+            MainActor.assumeIsolated { LidWatch.lock() }   // the port is on the main queue
+        }
+        IONotificationPortSetDispatchQueue(port, .main)
+        IOServiceAddInterestNotification(port, root, kIOGeneralInterest, callback, nil, &notifier)
+        self.port = port
+    }
+
+    func stop() {
+        guard let port else { return }
+        IOObjectRelease(notifier)
+        notifier = 0
+        IONotificationPortDestroy(port)
+        self.port = nil
+    }
+
+    private static func lock() {
+        // With another display the Mac is in use while closed.
+        var displays = [CGDirectDisplayID](repeating: 0, count: 8)
+        var count: UInt32 = 0
+        CGGetOnlineDisplayList(8, &displays, &count)
+        guard displays.prefix(Int(count)).allSatisfy({ CGDisplayIsBuiltin($0) != 0 }) else { return }
+        // macOS has no public call that locks the screen. If this one goes away, nothing happens, and the README says to lock by hand.
+        guard let login = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_LAZY),
+              let symbol = dlsym(login, "SACLockScreenImmediate") else { return }
+        _ = unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)()
     }
 }
 
