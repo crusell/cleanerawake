@@ -1,0 +1,49 @@
+/// A global hot key: Carbon key code and Carbon modifier mask, with the label of the key.
+public struct Shortcut: Codable, Hashable, Sendable {
+    public var keyCode: Int
+    public var modifiers: Int
+    public var key: String
+
+    // Carbon's masks, spelled out because this target does not import Carbon.
+    public static let command = 0x0100, shift = 0x0200, option = 0x0800, control = 0x1000
+
+    public init(keyCode: Int, modifiers: Int, key: String) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        self.key = key
+    }
+
+    public var display: String {
+        [(Self.control, "⌃"), (Self.option, "⌥"), (Self.shift, "⇧"), (Self.command, "⌘")]
+            .filter { modifiers & $0.0 != 0 }.map(\.1).joined() + key
+    }
+
+    /// Keys without a character of their own: the label, and the character AppKit uses for them in menus.
+    private static let special: [Int: (label: String, menuKey: String)] = {
+        var keys: [Int: (String, String)] = [
+            0x7B: ("←", "\u{F702}"), 0x7C: ("→", "\u{F703}"), 0x7E: ("↑", "\u{F700}"), 0x7D: ("↓", "\u{F701}"),
+            0x73: ("↖", "\u{F729}"), 0x77: ("↘", "\u{F72B}"), 0x74: ("⇞", "\u{F72C}"), 0x79: ("⇟", "\u{F72D}"),
+            0x31: ("Space", " "), 0x24: ("↩", "\r"), 0x4C: ("⌤", "\u{3}"), 0x30: ("⇥", "\t"),
+            0x33: ("⌫", "\u{8}"), 0x75: ("⌦", "\u{7F}"), 0x35: ("⎋", "\u{1B}"),
+        ]
+        let functionKeys = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F, 0x69, 0x6B, 0x71, 0x6A, 0x40, 0x4F, 0x50, 0x5A]
+        for (i, code) in functionKeys.enumerated() { keys[code] = ("F\(i + 1)", String(UnicodeScalar(0xF704 + UInt32(i))!)) }
+        return keys
+    }()
+
+    /// From a key press; `characters` is what the key types without modifiers.
+    /// nil unless two of ⌃, ⌥ and ⌘ are held: with fewer, keys type characters (⌥2 is @ on some keyboards)
+    /// or are commands in other apps (⌘W), and a hot key would take them away everywhere.
+    public init?(keyCode: Int, modifiers: Int, characters: String) {
+        guard [Self.control, Self.option, Self.command].count(where: { modifiers & $0 != 0 }) >= 2 else { return nil }
+        // Dead keys type nothing by themselves, and some letters have no single capital.
+        let capital = characters.uppercased()
+        let key = capital.count == 1 ? capital : characters.isEmpty ? "Key \(keyCode)" : characters
+        self.init(keyCode: keyCode, modifiers: modifiers, key: Self.special[keyCode]?.label ?? key)
+    }
+
+    /// The key as a menu wants it; empty if a menu cannot show it.
+    public var menuKey: String {
+        Self.special[keyCode]?.menuKey ?? (key.count == 1 ? key.lowercased() : "")
+    }
+}

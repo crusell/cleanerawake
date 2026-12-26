@@ -51,16 +51,16 @@ func render(_ px: Int) -> CGImage {
     // Standard macOS icon drop shadow.
     ctx.scoped {
         shadow(10, 22, 0.32)
-        ctx.addPath(shape); ctx.setFillColor(rgb(0x0A2A66)); ctx.fillPath()
+        ctx.addPath(shape); ctx.setFillColor(rgb(0x0B1540)); ctx.fillPath()
     }
 
-    // Body: navy -> blue -> teal, with a soft top-left glow and bottom shade.
+    // Body: midnight -> navy -> indigo, with a soft top-left glow and bottom shade.
     ctx.scoped {
         ctx.addPath(shape); ctx.clip()
-        ctx.linear(gradient([(0, rgb(0x0B3B8C)), (0.5, rgb(0x0E7FB8)), (1, rgb(0x19C3B1))]),
+        ctx.linear(gradient([(0, rgb(0x101C52)), (0.5, rgb(0x1B2B74)), (1, rgb(0x3346B0))]),
                    CGPoint(x: 140, y: 100), CGPoint(x: 884, y: 924))
         ctx.radial(gradient([(0, rgb(0xFFFFFF, 0.30)), (1, rgb(0xFFFFFF, 0))]), CGPoint(x: 260, y: 130), 620)
-        ctx.linear(gradient([(0, rgb(0x051A3D, 0)), (1, rgb(0x051A3D, 0.28))]),
+        ctx.linear(gradient([(0, rgb(0x060B26, 0)), (1, rgb(0x060B26, 0.28))]),
                    CGPoint(x: 0, y: 560), CGPoint(x: 0, y: 924))
         // Glass rim light.
         ctx.addPath(shape); ctx.setLineWidth(small ? 20 : 9); ctx.replacePathWithStrokedPath(); ctx.clip()
@@ -69,7 +69,7 @@ func render(_ px: Int) -> CGImage {
     }
 
 
-    // An open eye (white outline) with a glossy yellow iris, and a glass pane lifted off its upper right.
+    // An open eye (white outline) with a glossy sky-blue iris, and a glass pane lifted off its upper right.
     // Small sizes: bolder stroke, no pane.
     let lw: CGFloat = px <= 16 ? 128 : small ? 96 : 64
     let mid = CGPoint(x: 512, y: 540)
@@ -109,15 +109,15 @@ func render(_ px: Int) -> CGImage {
         }
     }
 
-    // The iris: a glossy yellow disc.
+    // The iris: a glossy sky-blue disc.
     let disc = CGRect(x: mid.x - iris, y: mid.y - iris, width: iris * 2, height: iris * 2)
     ctx.scoped {
         shadow(small ? 0 : 12, small ? 0 : 24, 0.35)
-        ctx.setFillColor(rgb(0xFFC83D)); ctx.fillEllipse(in: disc)
+        ctx.setFillColor(rgb(0x63D7FF)); ctx.fillEllipse(in: disc)
     }
     ctx.scoped {
         ctx.addEllipse(in: disc); ctx.clip()
-        ctx.linear(gradient([(0, rgb(0xFFE07A)), (1, rgb(0xFFAE1F))]), CGPoint(x: 0, y: disc.minY), CGPoint(x: 0, y: disc.maxY))
+        ctx.linear(gradient([(0, rgb(0xA6EBFF)), (1, rgb(0x2FBDF2))]), CGPoint(x: 0, y: disc.minY), CGPoint(x: 0, y: disc.maxY))
         if !small {
             // Specular highlight + rim.
             ctx.radial(gradient([(0, rgb(0xFFFFFF, 0.65)), (1, rgb(0xFFFFFF, 0))]), CGPoint(x: mid.x - 30, y: disc.minY + 36), 90)
