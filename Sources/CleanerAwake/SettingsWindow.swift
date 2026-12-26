@@ -102,7 +102,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         shortcutButton.title = monitor != nil ? "Press keys…" : settings.shortcut?.display ?? "Record Shortcut"
         let schedule = settings.schedule
         scheduleBox.state = schedule.isOn ? .on : .off
-        for (i, day) in weekdays.enumerated() { days.setSelected(schedule.weekdays.contains(day), forSegment: i) }
+        // Off, no day is marked: a control that is only disabled still draws its marked days in full colour.
+        for (i, day) in weekdays.enumerated() { days.setSelected(schedule.isOn && schedule.weekdays.contains(day), forSegment: i) }
         from.dateValue = date(schedule.from)
         to.dateValue = date(schedule.to)
         for control in [days, from, to] as [NSControl] { control.isEnabled = schedule.isOn }
@@ -118,9 +119,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     @objc private func changed() {
-        var schedule = Schedule()
+        var schedule = settings.schedule
+        // While it was off the days were not shown, so they are not read back either.
+        if schedule.isOn { schedule.weekdays = Set(weekdays.enumerated().filter { days.isSelected(forSegment: $0.offset) }.map(\.element)) }
         schedule.isOn = scheduleBox.state == .on
-        schedule.weekdays = Set(weekdays.enumerated().filter { days.isSelected(forSegment: $0.offset) }.map(\.element))
         schedule.from = minutes(from.dateValue)
         schedule.to = minutes(to.dateValue)
         guard schedule != settings.schedule else { return }

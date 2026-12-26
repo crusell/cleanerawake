@@ -170,6 +170,16 @@ import Testing
             let buttons = all(content).compactMap { $0 as? NSButton }
             #expect(buttons.contains { $0.title == "⌃⌥A" })
             #expect(buttons.contains { $0.title == "Keep the Mac awake at set times" && $0.state == .on })
+
+            // Off, no weekday is marked, and the saved days come back when it is turned on again.
+            let days = try #require(all(content).compactMap { $0 as? NSSegmentedControl }.first)
+            let box = try #require(buttons.first { $0.title == "Keep the Mac awake at set times" })
+            func marked() -> Int { (0..<7).count { days.isSelected(forSegment: $0) } }
+            #expect(marked() == 5)
+            box.performClick(nil)
+            #expect(!settings.schedule.isOn && marked() == 0 && settings.schedule.weekdays == [2, 3, 4, 5, 6])
+            box.performClick(nil)
+            #expect(settings.schedule.isOn && marked() == 5 && settings.schedule.weekdays == [2, 3, 4, 5, 6])
         }
     }
 
