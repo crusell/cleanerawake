@@ -24,7 +24,8 @@ public enum Preset: Int, CaseIterable, Sendable {
 
 /// One stretch of keeping the Mac awake. Counts by the clock, so time asleep (lid closed) counts too.
 public struct Session: Sendable {
-    public let preset: Preset
+    /// nil for a session that the schedule began.
+    public let preset: Preset?
     /// nil: no set time. Until turned off, or until the Mac is quiet.
     public let end: Date?
 
@@ -33,16 +34,22 @@ public struct Session: Sendable {
         end = preset.duration.map(start.addingTimeInterval)
     }
 
+    /// A session that the schedule began, to the end of its window.
+    public init(until end: Date) {
+        preset = nil
+        self.end = end
+    }
+
     public func isOver(at now: Date) -> Bool { end.map { $0 <= now } ?? false }
 
-    /// For the menu: "Awake until turned off", "Awake for 1 h 5 min more".
+    /// For the menu: "Awake until turned off", "Awake for 1 h 5 min more", "Awake by schedule for 2 h more".
     public func status(at now: Date) -> String {
         guard let end else { return "Awake until turned off" }
         // Rounded up, so a session that has just begun shows its full length and the last minute is not "0 min".
         let minutes = max(1, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
         let (h, m) = (minutes / 60, minutes % 60)
         let left = h == 0 ? "\(m) min" : m == 0 ? "\(h) h" : "\(h) h \(m) min"
-        return "Awake for \(left) more"
+        return preset == nil ? "Awake by schedule for \(left) more" : "Awake for \(left) more"
     }
 }
 

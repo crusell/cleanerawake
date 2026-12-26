@@ -29,6 +29,40 @@ final class Assertion {
     }
 }
 
+/// Keeps the Mac awake with the lid closed, by switching sleep off altogether. Only root may do that,
+/// so a sudoers rule, set up once with an administrator's password, allows these two commands and nothing else.
+enum LidSleep {
+    private static let rulePath = "/etc/sudoers.d/cleanerawake"
+
+    /// True once the rule is there, as sudo sees it.
+    static var isSetUp: Bool { sudo(["-l", LidRule.pmset] + LidRule.arguments(disabled: true)) }
+
+    static func set(disabled: Bool) -> Bool { sudo([LidRule.pmset] + LidRule.arguments(disabled: disabled)) }
+
+    /// Asks for an administrator's password and writes the rule. False if the user says no.
+    static func setUp() -> Bool {
+        guard let rule = LidRule.sudoers(user: NSUserName()) else { return false }
+        // visudo checks the line before it counts: a broken file there would break sudo.
+        // sudo passes over a name with a dot in it, so the half-made file does nothing.
+        let shell = "echo '\(rule)' > \(rulePath).tmp && chmod 440 \(rulePath).tmp && /usr/sbin/visudo -cf \(rulePath).tmp && mv \(rulePath).tmp \(rulePath)"
+        var error: NSDictionary?
+        NSAppleScript(source: "do shell script \"\(shell)\" with administrator privileges")?.executeAndReturnError(&error)
+        return error == nil && isSetUp
+    }
+
+    /// Never asks for a password: without the rule it fails at once.
+    private static func sudo(_ arguments: [String]) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+        process.arguments = ["-n"] + arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
+}
+
 /// Tells when the battery gets low. macOS calls on a change of charge or power source; nothing is polled.
 final class BatteryWatch {
     var onLow: () -> Void = {}

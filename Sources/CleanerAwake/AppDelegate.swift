@@ -9,10 +9,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var updater = Updater()
     // Built at the first right-click, to keep it out of the launch.
     private lazy var menu = makeMenu()
+    private lazy var settingsWindow = SettingsWindow(settings: settings) { [weak self] in self?.awake.scheduleChanged() }
 
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let toggleItem = NSMenuItem(title: "", action: #selector(toggle), keyEquivalent: "")
     private let displayItem = NSMenuItem(title: "Allow Display to Sleep", action: #selector(toggleDisplaySleep), keyEquivalent: "")
+    private let lidItem = NSMenuItem(title: "Keep Awake With Lid Closed", action: #selector(toggleLid), keyEquivalent: "")
     private let batteryItem = NSMenuItem(title: "Turn Off at \(Battery.lowPercent) % Battery", action: #selector(toggleBattery), keyEquivalent: "")
     private let startItem = NSMenuItem(title: "Turn On at Launch", action: #selector(toggleStartsAwake), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -39,8 +41,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         awake.onChange = { [weak self] in self?.showState() }
         if settings.startsAwake { awake.start(settings.preset) } else { showState() }
+        awake.followSchedule()
+        HotKey.shared.action = { [weak self] in self?.toggle() }
+        if let shortcut = settings.shortcut { HotKey.shared.set(shortcut) }
         // The menu bar comes first.
         DispatchQueue.main.async { _ = self.updater }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Sleep must not stay switched off for the lid.
+        awake.end()
     }
 
     private func showState() {
@@ -79,11 +89,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Busy Means", action: nil, keyEquivalent: "").submenu = makeBusyMenu()
         menu.addItem(.separator())
         menu.addItem(displayItem)
-        // Hidden on a Mac without a battery.
-        if BatteryWatch.reading() != nil { menu.addItem(batteryItem) }
+        // Hidden on a Mac without a battery, which has no lid either.
+        if BatteryWatch.reading() != nil {
+            menu.addItem(lidItem)
+            menu.addItem(batteryItem)
+        }
         menu.addItem(startItem)
         menu.addItem(loginItem)
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         menu.addItem(autoUpdateItem)
         menu.addItem(.separator())
@@ -124,9 +138,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in quietItems { item.state = item.tag == rule.quietMinutes ? .on : .off }
         networkItem.state = rule.countsNetwork ? .on : .off
         toggleItem.title = awake.isOn ? "Turn Off" : "Turn On"
-        // While off, the mark shows what a click on the icon starts.
-        let preset = awake.session?.preset ?? settings.preset
-        for item in presetItems { item.state = item.tag == preset.rawValue ? .on : .off }
+        toggleItem.keyEquivalent = settings.shortcut?.menuKey ?? ""
+        toggleItem.keyEquivalentModifierMask = settings.shortcut?.menuModifiers ?? []
+        // While off, the mark shows what a click on the icon starts. A session that the schedule began has none.
+        let preset = awake.isOn ? awake.session?.preset : settings.preset
+        for item in presetItems { item.state = item.tag == preset?.rawValue ? .on : .off }
+        lidItem.state = settings.keepsAwakeLidClosed ? .on : .off
         displayItem.state = settings.allowsDisplaySleep ? .on : .off
         batteryItem.state = settings.stopsOnLowBattery ? .on : .off
         startItem.state = settings.startsAwake ? .on : .off
@@ -164,6 +181,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.stopsOnLowBattery.toggle()
         awake.apply()
     }
+
+    @objc private func toggleLid() {
+        if !settings.keepsAwakeLidClosed {
+            guard LidSleep.isSetUp || setUpLid() else { return }
+            // A closed Mac that is awake should not run its battery flat.
+            settings.stopsOnLowBattery = true
+        }
+        settings.keepsAwakeLidClosed.toggle()
+        awake.apply()
+    }
+
+    /// Says what the setup does before macOS asks for the password. False if the user says no.
+    private func setUpLid() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Set up keeping awake with the lid closed?"
+        alert.informativeText = """
+            macOS lets only an administrator switch sleep off. CleanerAwake asks for an administrator's password once             and adds a rule that lets your account switch sleep off and on without a password.             It allows nothing else, and any app of yours can use it.
+
+            A closed Mac that is awake gets warm. Do not put it in a bag.
+            """
+        alert.addButton(withTitle: "Set Up")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn && LidSleep.setUp()
+    }
+
+    @objc private func showSettings() { settingsWindow.show() }
 
     @objc private func toggleStartsAwake() { settings.startsAwake.toggle() }
 
