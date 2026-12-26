@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             """
         alert.addButton(withTitle: "Set Up")
         alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn && LidSleep.setUp()
     }
 
@@ -228,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func checkForUpdates() { updater.check() }
 
     @objc private func showAbout() {
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel()
     }
 }

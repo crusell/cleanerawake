@@ -28,8 +28,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         // First the window: making it sets up the controls that refresh fills.
         let window = window
         refresh()
-        NSApp.activate()
+        // A menu bar app is not in front when its menu is used, and macOS may turn a plain activate() down.
+        // The window would then open behind the others.
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
     }
 
     private func make() -> NSWindow {

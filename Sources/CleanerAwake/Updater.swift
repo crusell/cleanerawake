@@ -13,7 +13,7 @@ final class Updater {
     }
 
     func check() {
-        NSApp.activate()   // menu-bar app: bring Sparkle's window to the front
+        NSApp.activate(ignoringOtherApps: true)   // menu-bar app: bring Sparkle's window to the front
         controller.checkForUpdates(nil)
     }
 }
